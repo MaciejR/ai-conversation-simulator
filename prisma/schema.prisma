@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String?
+  password      String?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  sessions      Session[]
+  conversations Conversation[]
+  subscription  Subscription?
+  
+  @@index([email])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+}
+
+model Scenario {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  category    String
+  difficulty  DifficultyLevel
+  aiPersona   Json
+  systemPrompt String  @db.Text
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  conversations Conversation[]
+  
+  @@index([category])
+  @@index([difficulty])
+}
+
+model Conversation {
+  id          String   @id @default(uuid())
+  userId      String
+  scenarioId  String
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  duration    Int?
+  status      ConversationStatus @default(IN_PROGRESS)
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario    Scenario @relation(fields: [scenarioId], references: [id])
+  messages    Message[]
+  feedback    Feedback?
+  
+  @@index([userId])
+  @@index([scenarioId])
+  @@index([status])
+}
+
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  role           MessageRole
+  content        String   @db.Text
+  audioUrl       String?
+  timestamp      DateTime @default(now())
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@index([conversationId])
+  @@index([timestamp])
+}
+
+model Feedback {
+  id                String   @id @default(uuid())
+  conversationId    String   @unique
+  speechTempo       Float?
+  fillerWords       Int?
+  confidenceScore   Float?
+  strategyScore     Float?
+  emotionalScore    Float?
+  overallScore      Float?
+  transcript        String   @db.Text
+  aiSummary         String   @db.Text
+  suggestions       Json
+  metrics           Json
+  createdAt         DateTime @default(now())
+  
+  conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@index([conversationId])
+}
+
+model Subscription {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  plan             SubscriptionPlan
+  status           SubscriptionStatus
+  currentPeriodEnd DateTime?
+  sessionsUsed     Int      @default(0)
+  sessionsLimit    Int?
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([status])
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+  EXPERT
+}
+
+enum ConversationStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum SubscriptionPlan {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  INCOMPLETE
+}
